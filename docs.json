@@ -1,13 +1,17 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "name": "FogWar Subnet",
+  "name": "FogWar",
   "theme": "maple",
   "colors": {
-    "primary": "#D97706",
-    "light": "#F59E0B",
-    "dark": "#92400E"
+    "primary": "#2F8F86",
+    "light": "#B7C6C1",
+    "dark": "#0C1416"
   },
   "favicon": "/favicon.svg",
+  "logo": {
+    "light": "/logo/light.svg",
+    "dark": "/logo/dark.svg"
+  },
   "topbarLinks": [
     {
       "name": "GitHub",
@@ -19,7 +23,7 @@
     }
   ],
   "topbarCtaButton": {
-    "name": "View source",
+    "name": "Protocol",
     "url": "https://github.com/De-real-iManuel/FogWar"
   },
   "navigation": {
@@ -48,6 +52,7 @@
   },
   "footerSocials": {
     "github": "https://github.com/De-real-iManuel/FogWar",
-    "x": "https://x.com/De_real_iManuel"
+    "x": "https://x.com/De_real_iManuel",
+    "website": "mailto:operators@fogwar.dev"
   }
 }
