@@ -26,20 +26,30 @@
     "name": "View source",
     "url": "https://github.com/De-real-iManuel/FogWar"
   },
-  "navigation": [
-    {
-      "group": "Overview",
-      "pages": ["introduction", "architecture"]
-    },
-    {
-      "group": "Protocol",
-      "pages": ["bittensor-integration", "roadmap"]
-    },
-    {
-      "group": "Developers",
-      "pages": ["quickstart"]
-    }
-  ],
+  "navigation": {
+    "groups": [
+      {
+        "group": "Overview",
+        "pages": [
+          "introduction",
+          "architecture"
+        ]
+      },
+      {
+        "group": "Protocol",
+        "pages": [
+          "bittensor-integration",
+          "roadmap"
+        ]
+      },
+      {
+        "group": "Developers",
+        "pages": [
+          "quickstart"
+        ]
+      }
+    ]
+  },
   "footerSocials": {
     "github": "https://github.com/De-real-iManuel/FogWar",
     "x": "https://x.com/De_real_iManuel"
