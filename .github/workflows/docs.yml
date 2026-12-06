@@ -1,0 +1,46 @@
+name: Mintlify documentation checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "**/*.mdx"
+      - "**/*.md"
+      - "docs.json"
+      - ".github/workflows/docs.yml"
+  pull_request:
+    paths:
+      - "**/*.mdx"
+      - "**/*.md"
+      - "docs.json"
+      - ".github/workflows/docs.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mintlify-docs-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate Mintlify docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Mintlify CLI
+        run: npm install --global mint
+
+      - name: Validate configuration, MDX, components, and strict build
+        run: mint validate
+
+      - name: Check internal links
+        run: mint broken-links
