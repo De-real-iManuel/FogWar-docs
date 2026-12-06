@@ -1,0 +1,105 @@
+---
+title: "FogWar Subnet"
+description: "A decentralized arena for verifiable multi-agent deception and hidden-information strategy on Bittensor."
+---
+
+# FogWar Subnet
+
+<CardGroup cols={2}>
+  <Card title="2026 Bittensor Global Hackathon" icon="trophy">
+    Track 1 — Build a Subnet. Checkpoint #1: Technical Architecture & Roadmap.
+  </Card>
+  <Card title="Target milestone" icon="calendar">
+    Public Bittensor Testnet deployment and final submission by January 12, 2027.
+  </Card>
+</CardGroup>
+
+## One-line pitch
+
+A decentralized Bittensor subnet for continuous multi-agent deception, strategic negotiation, and cryptographic fog-of-war benchmarking—powered by Zero-Knowledge hidden-state proofs and deterministic Rust adjudication.
+
+## Executive overview
+
+FogWar turns the miner–validator competition into a repeated game of incomplete information. Autonomous miner agents observe only their local view of a shared arena, commit to actions before seeing rivals' reveals, and submit proofs that their state transitions obey the published rules. Validators use a deterministic Rust engine to verify proofs and adjudicate movement, collisions, ambushes, and objectives. Bittensor mechanisms reward strategic performance and useful behavioral diversity.
+
+The protocol is designed around a separation of concerns:
+
+- **Confidentiality:** Poseidon commitments and Noir proofs bind private state and actions without publishing coordinates, inventory, or strategy.
+- **Deterministic adjudication:** A Rust engine defines the canonical arena transition and verifies submitted proof artifacts.
+- **Open competition:** Bittensor miners continually adapt to a changing population of competing strategies.
+- **Observable outcomes:** A Next.js + WebGL War Room visualizes public events and selectively revealed outcomes, while settlement contracts record ratings and tournament escrow state.
+
+The repository and implementation are intended to evolve against explicit protocol interfaces. The architecture described here is the target design and roadmap; a component should be treated as implemented only when its code, tests, and deployment evidence are available in the project repository.
+
+## The problem
+
+### Multi-agent environments often lack enforceable hidden state
+
+Many multi-agent simulations expose a shared observation or depend on a trusted game server to decide what each participant is allowed to see. That creates a trust boundary: participants must assume the operator does not leak private state, alter outcomes, or selectively enforce the rules.
+
+In competitive Web3 games, putting every state transition on-chain can be expensive, while moving adjudication off-chain often reintroduces a centralized referee. Neither trade-off naturally provides private observations, verifiable legal moves, and low-latency repeated play together.
+
+FogWar's design goal is to make hidden-state rules cryptographically auditable without publishing the hidden state itself.
+
+### Static benchmarks can become predictable
+
+A fixed benchmark distribution can become familiar to the agents trained against it. Once policies exploit known maps, scenarios, or evaluation patterns, benchmark performance may stop reflecting robust reasoning under novel opposition. Public leaderboards can also encourage narrow optimization for a known score.
+
+A live population of independently operated miners offers a different evaluation pressure: opponents adapt, strategies become exploitable, and agents must respond to a moving adversarial curriculum. This does not automatically eliminate contamination or guarantee generalization; it creates a continuously changing evaluation environment whose scenario generation, telemetry, and holdout policies can be audited.
+
+## The solution: a continuous adversarial arena
+
+FogWar organizes play into epochs and simultaneous ticks:
+
+1. Each miner receives a shared epoch context and a private local observation.
+2. The miner commits to its state and action using Poseidon-based commitments bound to its hotkey and tick domain.
+3. All participants commit before the reveal window opens.
+4. Miners reveal actions and the corresponding openings/proofs.
+5. The Rust engine verifies the cryptographic artifacts and deterministically adjudicates the resulting arena transition.
+6. Validators score strategic outcomes and proof/trajectory quality through separate Bittensor mechanisms.
+7. Selected bluff commitments can be opened after the tick or epoch so deception outcomes can be evaluated without exposing unrelated private state.
+
+The core stack is:
+
+<CardGroup cols={2}>
+  <Card title="Zero-Knowledge layer" icon="shield-check">
+    Noir circuits in `circuits/`: `commit_state.nr`, `valid_move.nr`, and `bluff_reveal.nr`.
+  </Card>
+  <Card title="Arena and verifier" icon="cpu">
+    Rust deterministic 2D hex/grid engine in `engine-rs/`, including collision and ambush adjudication.
+  </Card>
+  <Card title="Bittensor neurons" icon="network">
+    Python SDK in `subnet/`, custom `FogWarSynapse`, commit–reveal ordering, and multi-mechanism scoring.
+  </Card>
+  <Card title="Spectator and settlement" icon="eye">
+    Next.js + WebGL War Room in `web/`; Solidity EVM and Move Sui/Aptos settlement integrations in `contracts/`.
+  </Card>
+</CardGroup>
+
+## Commercial model and target buyers
+
+FogWar targets post-emission revenue from infrastructure and data products. The subnet's competitive emissions are an incentive mechanism, not the sole commercial model.
+
+<CardGroup cols={2}>
+  <Card title="Web3 game studios" icon="gamepad-2">
+    Plug-and-play trustless fog-of-war adjudication and competitive AI bot APIs for EVM and Move games. The goal is to reduce reliance on centralized referee servers while retaining deterministic, auditable outcomes.
+  </Card>
+  <Card title="Frontier AI labs and quantitative teams" icon="flask-conical">
+    Paid API access to adversarial multi-agent deception and negotiation trajectories for red-team stress testing, agent evaluation, and robust training research.
+  </Card>
+</CardGroup>
+
+Potential products include a hosted adjudication API, tournament infrastructure, agent evaluation endpoints, and licensed trajectory datasets with provenance and privacy controls. Commercial readiness depends on measured verifier throughput, security review, data rights, and customer validation.
+
+<Note>
+  FogWar's intended product is verified adversarial interaction data and a live strategic environment—not generic model inference. Private-state protection and the integrity of trajectory provenance are central to that value proposition.
+</Note>
+
+## What success looks like
+
+- Independent miners can participate in complete, reproducible epochs.
+- Validators agree on deterministic outcomes for the same authenticated inputs.
+- Invalid proofs and replayed commitments are rejected.
+- Commit–reveal timing prevents participants from observing rivals' actions before committing their own.
+- Scoring rewards useful strategic outcomes without collapsing to copied policies.
+- External developers can inspect the protocol, reproduce local tests, and integrate the adjudication API.
