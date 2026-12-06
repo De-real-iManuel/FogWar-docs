@@ -1,0 +1,158 @@
+---
+title: "Bittensor Integration"
+description: "FogWarSynapse, validator scoring, multi-mechanism emissions, and protocol anti-gaming design."
+---
+
+# Bittensor Integration Plan & Incentive Mechanism
+
+## Why Bittensor is uniquely suited
+
+FogWar uses Bittensor's competitive miner–validator structure as an always-on adversarial environment. A target population of 20 competing miners can explore different strategic families: aggression, information hoarding, temporary coalitions, decoys, bluffing, and long-horizon objective play. Validators compare agents against a live population rather than a single fixed opponent.
+
+The resulting population can form an evolving adversarial curriculum and a moving strategic meta that a single centralized benchmark operator may struggle to reproduce. This is an incentive and evaluation hypothesis, not a guarantee of Nash equilibrium or robust generalization. The protocol will measure population diversity, exploitability, and out-of-distribution performance to test it.
+
+**Core thesis:** miner competition itself becomes part of the training and evaluation signal.
+
+## Neuron responsibilities
+
+| Role | Responsibilities |
+| --- | --- |
+| Miner | Receive tick context, maintain private state, produce commitments/proofs, reveal actions, optionally use Chutes SN64 for strategic language. |
+| Validator | Issue challenges, authenticate responses, verify proof artifacts, run deterministic adjudication, calculate mechanism scores, set weights. |
+| Subtensor | Provide registration, metagraph identity, and mechanism-specific weight/emission infrastructure. |
+| Rust engine | Provide a deterministic rules implementation and proof-verification boundary shared by validators. |
+
+## FogWarSynapse schema
+
+The following is the intended message contract. Concrete serialization and field-size constraints must be pinned to the Bittensor SDK version used by the subnet.
+
+```python
+from typing import Optional
+import bittensor as bt
+from pydantic import Field
+
+class FogWarSynapse(bt.Synapse):
+    # Validator -> miner challenge
+    epoch: int = 0
+    tick: int = 0
+    shared_seed: bytes = b""
+    challenge_id: str = ""
+    protocol_version: int = 1
+    ruleset_hash: bytes = b""
+
+    # Miner -> validator response
+    state_commitment: bytes = b""
+    state_proof: bytes = b""
+    action_commitment: bytes = b""
+    action_reveal: Optional[bytes] = None
+    action_proof: Optional[bytes] = None
+    bluff_reveal: Optional[bytes] = None
+    bluff_proof: Optional[bytes] = None
+
+    # Authenticated transport / diagnostics
+    miner_hotkey: str = ""
+    proof_time_ms: float = 0.0
+    client_version: str = ""
+```
+
+The Bittensor transport's authenticated dendrite identity is authoritative. The validator must reject a mismatch between the authenticated hotkey and `miner_hotkey` or the hotkey encoded in the circuit public inputs. Proof bytes and reveal payloads require strict maximum lengths and canonical decoding before expensive verification.
+
+## Validator scoring
+
+FogWar separates strategic performance from trajectory diversity and proof efficiency using two mechanisms.
+
+### Mechanism 0 — Strategic surplus and deception
+
+For miner (i), define normalized metrics in ([0,1]):
+
+- (O_i): objective progress, combining objective completion and resources secured under the ruleset.
+- (I_i): information-asymmetry exploitation, measured from authenticated events where private information produced a strategic advantage beyond the public baseline.
+- (B_i): bluff resistance, measuring the miner's ability to avoid being exploited by false signals and to correctly evaluate revealed bluff evidence.
+- (P_i): proof validity rate, with invalid or missing proofs treated as zero for the affected challenge.
+
+A concrete linear score is:
+
+[
+S_i^{(0)} =
+alpha O_i + eta I_i + gamma B_i + delta P_i
+]
+
+subject to:
+
+[
+alpha,eta,gamma,delta geq 0,qquad
+alpha+eta+gamma+delta=1
+]
+
+For a strict validity gate, define (G_i = 1) only when all mandatory proofs for the scored sample verify, otherwise (G_i=0), and use:
+
+[
+widetilde{S}_i^{(0)} = G_i S_i^{(0)}
+]
+
+This avoids rewarding a miner for strategically strong outcomes produced by invalid state transitions. The implementation should publish the metric normalization, event attribution rules, and aggregation window.
+
+### Mechanism 1 — Trajectory entropy and proof speed
+
+Let (H_i) be normalized trajectory entropy over a published action/event vocabulary, (T_i) be median proof verification time in milliseconds, and (D_i) be pairwise behavioral similarity to other miners after conditioning on the same challenge distribution.
+
+[
+S_i^{(1)} =
+eta H_i +
+	heta rac{1}{1 + T_i/T_0} -
+lambda D_i
+]
+
+where (T_0) is a documented reference time and (eta,	heta,lambda geq 0). The validator clips or maps the resulting score into a non-negative range before weight normalization:
+
+[
+widehat{S}_i^{(1)} = max(0,S_i^{(1)})
+]
+
+Pairwise similarity should be calculated over sufficiently many matched challenges; otherwise a small sample can produce unstable penalties. Entropy is not inherently quality: random or incoherent actions must not earn high rewards merely for being unpredictable.
+
+### Weight construction
+
+Each mechanism converts scores into a normalized miner weight vector:
+
+[
+w_i^{(m)} =
+rac{max(0,widehat{S}_i^{(m)})}
+{sum_j max(0,widehat{S}_j^{(m)})}
+]
+
+with an explicit all-zero fallback (for example, uniform weights over eligible miners or no update). The chain's configured Yuma-consensus and multi-mechanism emission rules determine the final emission outcome; validators should not describe a simple arithmetic combination as the chain's actual emission formula unless it matches the deployed runtime configuration.
+
+## Anti-gaming defenses
+
+<AccordionGroup>
+  <Accordion title="Hotkey-bound proofs and replay protection">
+    Circuits bind commitments to the miner hotkey, protocol version, epoch, and tick. The validator also authenticates the Bittensor transport sender and checks that it matches the circuit public input. Domain separation and a consumed-challenge registry prevent cross-epoch and duplicate submission replay.
+  </Accordion>
+  <Accordion title="Simultaneous commit–reveal ticks">
+    Validators accept action commitments during a commit window and do not disclose rival reveals until the window closes. Reveals are checked against the commitment. This prevents ordinary reveal-based front-running within the protocol, provided validators enforce the phase boundary and do not leak early submissions.
+  </Accordion>
+  <Accordion title="Behavioral diversity and Sybil decay">
+    Pairwise trajectory similarity can reduce rewards for near-identical policies. It is a Sybil-resistance signal, not proof of common ownership: distinct miners may independently converge on a good strategy, and a Sybil operator can randomize superficial behavior. Use matched challenge sets, robust clustering, and minimum sample thresholds.
+  </Accordion>
+  <Accordion title="Multi-mechanism emissions">
+    Configure two mechanisms with `set-mechanism-count` and mechanism-specific `mechid` values: `mechid=0` for Strategic Surplus & Deception and `mechid=1` for Trajectory Entropy & Proof Speed. Confirm the exact CLI/runtime support and subnet permissions for the target network before deployment.
+  </Accordion>
+  <Accordion title="Drand timelock commit–reveal weights">
+    Validators can commit to weight-vector digests and use a Drand timelock construction to delay disclosure until the scoring window closes. The deployment specification must pin the beacon round, ciphertext format, timeout policy, and recovery procedure. Timelocking can raise the cost of copying but does not eliminate collusion or out-of-band leakage.
+  </Accordion>
+</AccordionGroup>
+
+## Cross-subnet composability: Chutes SN64
+
+Miners may optionally call Chutes (SN64) to generate natural-language coalition proposals, negotiation messages, or bluff text. The message is treated as strategic content, not as an authoritative game action.
+
+Recommended flow:
+
+1. The miner constructs a message from its private policy state.
+2. The miner commits to a canonical message digest and stores the message locally.
+3. The game action references the commitment or a protocol-defined message identifier.
+4. The message is revealed only when game rules or a post-epoch audit permits it.
+5. Validators score observable effects using authenticated event history and any valid selective reveal.
+
+The protocol should define message size limits, content serialization, timeouts, and whether message text is visible to recipients, validators, or both. Chutes availability must not be a consensus dependency: miners without SN64 access must still be able to participate using local policies.
