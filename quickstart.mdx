@@ -1,0 +1,172 @@
+---
+title: "Developer Quickstart"
+description: "Repository layout, local prerequisites, and commands for building FogWar components."
+---
+
+# Developer Quickstart & Repository Structure
+
+This guide describes the intended monorepo layout and a local development sequence. Pin toolchain versions in the repository before treating builds as reproducible.
+
+## Monorepo layout
+
+<Tree>
+  <div>
+    <p>FogWar/</p>
+    <Tree>
+      <div>
+        <p>circuits/</p>
+        <Tree>
+          <p>commit_state.nr</p>
+          <p>valid_move.nr</p>
+          <p>bluff_reveal.nr</p>
+          <p>Nargo.toml</p>
+        </Tree>
+      </div>
+      <div>
+        <p>engine-rs/</p>
+        <Tree>
+          <p>src/lib.rs</p>
+          <p>src/physics.rs</p>
+          <p>src/verifier.rs</p>
+          <p>Cargo.toml</p>
+        </Tree>
+      </div>
+      <div>
+        <p>subnet/</p>
+        <Tree>
+          <p>neurons/miner.py</p>
+          <p>neurons/validator.py</p>
+          <p>fogwar/synapse.py</p>
+          <p>fogwar/scoring.py</p>
+          <p>requirements.txt</p>
+        </Tree>
+      </div>
+      <div>
+        <p>web/</p>
+        <Tree>
+          <p>app/page.tsx</p>
+          <p>components/WarRoom.tsx</p>
+          <p>package.json</p>
+        </Tree>
+      </div>
+      <div>
+        <p>contracts/</p>
+        <Tree>
+          <p>evm/FogWarElo.sol</p>
+          <p>move/sources/elo.move</p>
+        </Tree>
+      </div>
+      <p>FogWar-docs/ — Mintlify documentation repository</p>
+    </Tree>
+  </div>
+</Tree>
+
+## Prerequisites
+
+- Git
+- Noir toolchain (`nargo`) compatible with the circuits' pinned version
+- Rust stable toolchain and Cargo
+- Python version supported by the pinned Bittensor SDK
+- Node.js LTS and npm (or the package manager selected by the web workspace)
+- Local Subtensor or access to the intended Bittensor network
+- Wallets configured securely for local development and testnet use
+
+<Warning>
+  Never commit wallet mnemonics, hotkey secrets, API tokens, or production environment files. Use environment variables or a secret manager, and use disposable development wallets for local tests.
+</Warning>
+
+## 1. Clone the implementation repository
+
+```bash
+git clone https://github.com/De-real-iManuel/FogWar.git
+cd FogWar
+```
+
+## 2. Compile and test the Noir circuits
+
+```bash
+cd circuits
+nargo compile
+nargo test
+cd ..
+```
+
+Compilation confirms that the circuit source is accepted by the installed toolchain; it does not establish that the constraints provide the intended security. Review public inputs, private witnesses, domain separation, and negative test cases.
+
+## 3. Test the Rust engine
+
+```bash
+cd engine-rs
+cargo test
+cargo build --release
+cd ..
+```
+
+Run deterministic replay tests with the same authenticated tick inputs on every supported platform. The expected event digest must be identical.
+
+## 4. Install and run Bittensor neurons
+
+```bash
+cd subnet
+python -m venv .venv
+source .venv/bin/activate
+# Windows PowerShell:
+# .venv\Scripts\Activate.ps1
+
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+Start a local Subtensor environment in a separate terminal using the official Bittensor local development instructions. Then create/register development wallets and start the neurons using the CLI flags supported by the pinned `btcli` version.
+
+```bash
+# Inspect the installed CLI syntax before sending transactions.
+btcli subnet create --help
+btcli subnet register --help
+
+# Example shape only; fill in the actual local network and UID.
+python neurons/miner.py --netuid <NETUID> --wallet.name <MINER_WALLET> --wallet.hotkey <MINER_HOTKEY>
+python neurons/validator.py --netuid <NETUID> --wallet.name <VALIDATOR_WALLET> --wallet.hotkey <VALIDATOR_HOTKEY>
+```
+
+<Note>
+  Subnet creation, registration, and mechanism configuration are network- and SDK-version-sensitive operations. Confirm the target network, registration costs, permissions, and exact `btcli` syntax before submitting an on-chain transaction. Do not copy a placeholder NetUID into a live command.
+</Note>
+
+## 5. Run the War Room frontend
+
+```bash
+cd web
+npm install
+npm run dev
+```
+
+The War Room should consume authenticated public event data from the validator/API layer. It must not infer or expose private state that has not been selectively revealed.
+
+## Local validation checklist
+
+- [ ] Noir circuits compile and pass positive and negative tests.
+- [ ] Rust engine tests prove deterministic ordering and state transitions.
+- [ ] Rust verifier rejects invalid, replayed, and wrong-context proofs.
+- [ ] Miner and validator authenticate hotkeys and complete a full local tick.
+- [ ] Commit phase closes before any action reveal is delivered.
+- [ ] All-zero and invalid-score cases have deterministic weight behavior.
+- [ ] Frontend renders only public or explicitly revealed event data.
+- [ ] No secrets or production credentials are present in Git history.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Architecture" icon="network" href="/architecture">
+    Review the circuit interfaces, tick protocol, and deterministic verifier boundary.
+  </Card>
+  <Card title="Bittensor integration" icon="coins" href="/bittensor-integration">
+    Review the synapse contract, scoring metrics, and anti-gaming controls.
+  </Card>
+  <Card title="Roadmap" icon="route" href="/roadmap">
+    Track phase deliverables, acceptance criteria, and critical-path risks.
+  </Card>
+  <Card title="Introduction" icon="book-open" href="/introduction">
+    Read the project thesis and commercial opportunity.
+  </Card>
+</CardGroup>
