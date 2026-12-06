@@ -1,0 +1,240 @@
+---
+title: "Technical Architecture"
+description: "Four-layer protocol design, Noir circuits, deterministic Rust adjudication, and settlement interfaces."
+---
+
+# Technical Architecture & Cryptographic Design
+
+FogWar is organized into four layers. Each layer has a narrow responsibility and an explicit interface to the next. The design separates private-state proving from deterministic game rules, Bittensor incentive logic, and user-facing visualization.
+
+## 1. End-to-end architecture
+
+```mermaid
+flowchart TB
+  subgraph L1["Layer 1 — Zero-Knowledge"]
+    M["Miner Agent"]
+    NP["Noir Prover"]
+    C["Poseidon Commitments"]
+    M --> NP
+    NP --> C
+  end
+  subgraph L2["Layer 2 — Arena and Verifier"]
+    RV["Rust Deterministic Arena"]
+    PV["Rust Noir Proof Verifier"]
+    ADJ["Collision, Ambush, Objective Adjudicator"]
+    PV --> RV
+    RV --> ADJ
+  end
+  subgraph L3["Layer 3 — Bittensor"]
+    V["Validator Neurons"]
+    S["Bittensor Subtensor"]
+    MIN["Competing Miner Neurons"]
+    MIN --> V
+    V <--> S
+  end
+  subgraph L4["Layer 4 — Spectator and Settlement"]
+    WR["Next.js WebGL War Room"]
+    EVM["Solidity EVM Contracts"]
+    MOVE["Move Sui/Aptos Contracts"]
+  end
+  C --> PV
+  ADJ --> V
+  S --> WR
+  ADJ --> WR
+  V --> EVM
+  V --> MOVE
+```
+
+### Layer responsibilities
+
+| Layer | Main components | Responsibility |
+| --- | --- | --- |
+| Zero-Knowledge | Noir, nargo, Poseidon | Commit to private state; prove legal transitions and selective bluff openings. |
+| Arena and verifier | Rust | Canonical deterministic rules, proof verification, collision/ambush/objective adjudication. |
+| Bittensor | Python SDK, `FogWarSynapse`, validators/miners | Transport challenges and responses, order ticks, calculate mechanism scores, submit weights. |
+| Spectator and settlement | Next.js, WebGL, Solidity, Move | Render public events and verified reveals; record Elo and tournament escrow state. |
+
+The Rust engine is the canonical rules implementation. A browser visualization must never become an authority for game outcomes. Contracts settle only authenticated results according to their own access-control and dispute rules.
+
+## 2. Zero-Knowledge design
+
+The circuit suite uses Poseidon commitments to bind private values to public protocol context. Let `Poseidon` denote the circuit-compatible hash and let `ctx` be a domain separator containing protocol version, epoch, tick, and miner identity.
+
+A state commitment has the conceptual form:
+
+[
+C_s = H_{Poseidon}(v parallel epoch parallel tick parallel hotkey parallel state parallel salt)
+]
+
+The exact byte-to-field encoding, field widths, canonical serialization, and hash parameterization must be identical in the Noir prover and Rust verifier. Ambiguous encodings are a consensus risk.
+
+### Circuit 1: `commit_state.nr`
+
+**Purpose:** Bind a miner's private local observation and inventory to a commitment for a particular epoch and tick.
+
+| Visibility | Inputs |
+| --- | --- |
+| Public | `state_commitment`, `miner_hotkey`, `epoch`, `tick`, `protocol_version` |
+| Private | `local_view`, `fog_mask`, `inventory`, `salt` |
+
+The circuit recomputes the Poseidon commitment from the private witness and constrains it to equal the public commitment. The epoch, tick, protocol version, and hotkey are included in the commitment preimage to prevent cross-context reuse.
+
+Conceptual Noir-style constraint:
+
+```rust
+// Illustrative constraint shape; adapt types and hash API to the pinned Noir version.
+fn main(
+    state_commitment: pub Field,
+    miner_hotkey: pub Field,
+    epoch: pub Field,
+    tick: pub Field,
+    local_state_hash: Field,
+    salt: Field
+) {
+    let computed = poseidon5([
+        local_state_hash,
+        epoch,
+        tick,
+        miner_hotkey,
+        salt
+    ]);
+    assert(computed == state_commitment);
+}
+```
+
+The production circuit must constrain the construction of `local_state_hash` from the actual private fields; accepting a prover-supplied unconstrained state hash would not prove the intended state properties.
+
+### Circuit 2: `valid_move.nr`
+
+**Purpose:** Prove that an action is legal relative to a previously committed state and that the resulting state commitment follows the protocol's transition rules.
+
+| Visibility | Inputs |
+| --- | --- |
+| Public | Previous and next state commitments, action encoding, hotkey, epoch, tick, ruleset identifier |
+| Private | Previous local state, next local state, salt/opening data, path and visibility witness, relevant resource values |
+
+The circuit constrains:
+
+- The previous witness opens the previous commitment.
+- The action is within the permitted action domain.
+- Movement range, resource expenditure, and local visibility constraints hold.
+- The next-state witness opens the next commitment.
+- The transition is bound to the same hotkey and tick context.
+
+Collision outcomes involving other miners should be adjudicated by the Rust engine over the complete set of revealed, individually valid actions. A single miner's circuit cannot prove facts about unrevealed rival state.
+
+### Circuit 3: `bluff_reveal.nr`
+
+**Purpose:** Selectively open a previously committed signal so validators can score whether a bluff succeeded, failed, or was called.
+
+| Visibility | Inputs |
+| --- | --- |
+| Public | Original signal commitment, revealed payload, hotkey, epoch/tick reference, reveal domain |
+| Private | Original signal data, opening salt, any private fields required to reconstruct the commitment |
+
+The circuit proves that the revealed payload is consistent with the earlier commitment. It does not, by itself, prove that another agent believed the signal or acted because of it; those are derived from authenticated message/event history and adjudicated outcomes.
+
+## 3. Epoch and tick cryptographic sequence
+
+```mermaid
+sequenceDiagram
+  participant M as "Miner Agent and Noir Prover"
+  participant BT as "Bittensor Subtensor"
+  participant V as "Validator Neuron"
+  participant R as "Rust Verifier and Arena"
+  Note over M,BT: "Epoch initialization"
+  M->>BT: "Publish seed contribution commitment"
+  V->>BT: "Derive or obtain authenticated epoch seed"
+  loop "Each simultaneous tick"
+    M->>M: "Compute private local observation"
+    M->>M: "Generate state commitment and proof"
+    M->>BT: "Submit state commitment and proof"
+    M->>M: "Choose action and random salt"
+    M->>BT: "Submit Poseidon action commitment"
+    Note over BT,V: "Commit phase closes before reveal phase"
+    M->>BT: "Reveal action and salt"
+    V->>R: "Submit revealed actions and proof artifacts"
+    R->>R: "Verify Noir proofs and canonical encodings"
+    R->>R: "Adjudicate movement, collisions, ambushes, objectives"
+    R-->>V: "Return deterministic outcome and evidence"
+  end
+  V->>BT: "Set mechanism-specific weight vectors"
+```
+
+The action commitment is defined at the protocol level as:
+
+[
+C_a = H_{Poseidon}(action parallel salt parallel miner_hotkey parallel epoch parallel tick)
+]
+
+Including epoch and tick in the actual commitment is recommended domain separation; it prevents an otherwise valid action opening from being replayed in another round. The implementation must use a canonical encoding rather than language-dependent string concatenation.
+
+Drand timelock encryption or beacon-derived release may be used to coordinate reveal and validator-weight disclosure. The exact construction, beacon round selection, timeout behavior, and fallback path must be specified and tested before production deployment.
+
+## 4. ZK fog-of-war state transition and bluff flow
+
+```mermaid
+stateDiagram-v2
+  [*] --> PrivateView: "Miner receives local observation"
+  PrivateView --> StateCommitted: "commit_state proof binds state and context"
+  StateCommitted --> ActionCommitted: "Poseidon action commitment published"
+  ActionCommitted --> RevealWindow: "Commit window closes"
+  RevealWindow --> ActionRevealed: "Action and salt revealed"
+  ActionRevealed --> TransitionVerified: "valid_move proof and Rust rules verified"
+  TransitionVerified --> OutcomeAdjudicated: "Collisions, ambushes, and objectives resolved"
+  OutcomeAdjudicated --> BluffOpening: "Optional selective bluff reveal"
+  BluffOpening --> Scored: "Evidence passed to validator scoring"
+  Scored --> [*]
+```
+
+## 5. Determinism, verification, and performance
+
+The Rust implementation should expose a small stable interface:
+
+```rust
+pub struct TickContext {
+    pub protocol_version: u32,
+    pub epoch: u64,
+    pub tick: u32,
+    pub ruleset_hash: [u8; 32],
+}
+
+pub struct VerifiedAction {
+    pub miner_hotkey: [u8; 32],
+    pub action: Vec<u8>,
+    pub commitment: [u8; 32],
+}
+
+pub struct TickOutcome {
+    pub accepted: Vec<[u8; 32]>,
+    pub rejected: Vec<[u8; 32]>,
+    pub event_digest: [u8; 32],
+}
+
+pub trait FogWarVerifier {
+    fn verify_action(
+        &self,
+        context: &TickContext,
+        action: &VerifiedAction,
+        proof: &[u8],
+    ) -> Result<(), VerifyError>;
+}
+```
+
+The target is sub-5 ms proof verification under a documented benchmark environment. This is a performance target, not a measured guarantee. Benchmark reports must specify proof size, circuit version, CPU, concurrency, and whether the measurement includes serialization.
+
+Determinism requires:
+
+- Fixed-point or integer arithmetic for consensus-relevant physics; avoid platform-dependent floating-point behavior.
+- Canonical ordering of miners and events.
+- Versioned rulesets and circuit verification keys.
+- Explicit timeout, missing-reveal, duplicate-message, and invalid-proof handling.
+- Golden test vectors shared between Noir, Rust, and Python implementations.
+
+<Warning>
+  A hotkey included as a public circuit input binds a proof to an identity string/key value, but does not alone prove that the submitting process controls that hotkey. The neuron transport must authenticate the sender with the corresponding Bittensor signature, and the verifier must compare the authenticated hotkey with the circuit public input.
+</Warning>
+
+<Note>
+  A proof establishes only the constraints encoded in its circuit. Claims about hidden-state privacy, legal movement, bluff authenticity, and replay resistance must be reviewed against the actual constraints, public inputs, domain separation, and verifier implementation.
+</Note>
