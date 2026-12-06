@@ -5,11 +5,7 @@
   "colors": {
     "primary": "#D97706",
     "light": "#F59E0B",
-    "dark": "#92400E",
-    "anchors": {
-      "from": "#F59E0B",
-      "to": "#0EA5E9"
-    }
+    "dark": "#92400E"
   },
   "favicon": "/favicon.svg",
   "topbarLinks": [
