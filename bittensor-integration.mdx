@@ -115,11 +115,7 @@ Pairwise similarity should be calculated over sufficiently many matched challeng
 
 Each mechanism converts scores into a normalized miner weight vector:
 
-$$
-w_i^{(m)} =
-\frac{\max(0,\widehat{S}_i^{(m)})}
-{\sum_j \max(0,\widehat{S}_j^{(m)})}
-$$
+$ w_i^{(m)} = \frac{\max(0,\widehat{S}_i^{(m)})}{\sum_j \max(0,\widehat{S}_j^{(m)})} $
 
 with an explicit all-zero fallback (for example, uniform weights over eligible miners or no update). The chain's configured Yuma-consensus and multi-mechanism emission rules determine the final emission outcome; validators should not describe a simple arithmetic combination as the chain's actual emission formula unless it matches the deployed runtime configuration.
 
