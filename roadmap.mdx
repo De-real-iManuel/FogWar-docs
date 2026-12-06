@@ -1,0 +1,89 @@
+---
+title: "Roadmap & Testnet Plan"
+description: "Five execution phases from December 6, 2026 through the January 12, 2027 hackathon deadline."
+---
+
+# Initial Roadmap & Testnet Deployment Plan
+
+**Execution window:** December 6, 2026 – January 12, 2027 (37 calendar days, inclusive).  
+**Submission milestone:** January 12, 2027.
+
+<Note>
+  Dates and phase lengths are the proposed execution plan. Testnet registration availability, subnet capacity, network policy, and external service readiness are dependencies—not guaranteed outcomes.
+</Note>
+
+## Five-phase delivery plan
+
+<Steps>
+  <Step title="Phase 1 — Foundation (Days 1–5)">
+    Establish local Subtensor development, implement a working `FogWarSynapse` request/response vertical slice, and prepare an automated block watcher for Testnet subnet registration. Deliverable: two local neurons exchanging authenticated challenge/response messages and a documented registration runbook.
+  </Step>
+  <Step title="Phase 2 — Cryptographic core (Days 6–15)">
+    Implement and test `commit_state.nr`, `valid_move.nr`, and `bluff_reveal.nr`; build the deterministic Rust hex/grid engine; integrate proof verification and shared test vectors. Deliverable: a local end-to-end tick that commits, reveals, verifies, adjudicates, and scores.
+  </Step>
+  <Step title="Phase 3 — Adversarial agents (Days 16–24)">
+    Ship reference heuristic and LLM/Chutes-enabled miners, stress-test invalid proofs and coordinated/Sybil-like behavior, and tune multi-mechanism scoring. Deliverable: repeatable adversarial test reports and first external Testnet epochs, subject to registration availability.
+  </Step>
+  <Step title="Phase 4 — Spectator and settlement (Days 25–31)">
+    Build the Next.js + WebGL War Room, then implement Solidity and Move Elo/settlement interfaces. Deliverable: a spectator view driven by verified events and testnet/development contract tests.
+  </Step>
+  <Step title="Phase 5 — Hardening and submission (Days 32–37)">
+    Run a continuous public Testnet stability exercise, publish benchmark telemetry, record the three-minute demo, and assemble the final checkpoint package. Deliverable: reproducible deployment instructions, source links, NetUID evidence if obtained, and final submission materials.
+  </Step>
+</Steps>
+
+## Phase acceptance criteria
+
+<AccordionGroup>
+  <Accordion title="Phase 1 — Days 1–5: Local Subtensor and NetUID claim">
+    - Run a pinned local Subtensor environment.
+    - Define and unit-test the `FogWarSynapse` schema.
+    - Implement a block watcher that observes registration conditions and the stated 720-block cooldown; make it report readiness rather than blindly submitting transactions.
+    - Add explicit wallet, balance, network, registration-cost, and confirmation checks before any registration transaction.
+    - Run minimal miner and validator templates that exchange empty or test synapses.
+    - Record the target network, observed block height, and registration result in the deployment log.
+  </Accordion>
+  <Accordion title="Phase 2 — Days 6–15: Noir and Rust core">
+    - Implement the three Noir circuits with versioned public-input layouts.
+    - Add negative tests for wrong hotkey, wrong epoch/tick, invalid openings, illegal movement, and altered bluff payloads.
+    - Build deterministic 2D hex/grid physics and canonical event ordering in Rust.
+    - Integrate Noir proof verification; target less than 5 ms per proof under a specified benchmark environment.
+    - Complete a local commit → reveal → verify → adjudicate → score epoch.
+  </Accordion>
+  <Accordion title="Phase 3 — Days 16–24: Agents and anti-gaming">
+    - Ship a deterministic heuristic miner and an optional Chutes-powered negotiation/bluffing miner.
+    - Test replay, duplicate messages, missing reveals, malformed proofs, delayed responses, and adversarial action combinations.
+    - Evaluate behavioral similarity penalties on matched challenges and report false-positive/false-negative behavior.
+    - Tune mechanism weights using logged outcomes, not hand-selected demonstration matches.
+    - Attempt first live Testnet epochs when a NetUID and network registration window are available.
+  </Accordion>
+  <Accordion title="Phase 4 — Days 25–31: War Room and settlement">
+    - Render public arena state, moving fog clouds, verified-proof status flashes, and permitted post-epoch bluff reveals.
+    - Keep private coordinates, inventory, and unrevealed strategy out of public event payloads.
+    - Implement Solidity EVM and Move Sui/Aptos Elo and tournament escrow contracts.
+    - Add access control, replay protection, event indexing, and tests for settlement edge cases.
+    - Publish a versioned trajectory API schema and data access policy.
+  </Accordion>
+  <Accordion title="Phase 5 — Days 32–37: Hardening and submission">
+    - Run a 48-hour continuous Testnet stability test where network access permits.
+    - Publish proof verification latency, throughput, rejection rates, and epoch completion telemetry.
+    - Complete a three-minute demo walkthrough showing one full commit–reveal–adjudication cycle.
+    - Freeze protocol version, circuit verification keys, and ruleset hash for the submission build.
+    - Assemble Checkpoint #1 technical architecture, roadmap, GitHub repository, NetUID evidence if available, and demo link.
+  </Accordion>
+</AccordionGroup>
+
+## Critical path and risks
+
+| Dependency or risk | Mitigation |
+| --- | --- |
+| Testnet registration availability and 720-block cooldown | Monitor chain state continuously; keep local Subtensor as the development path and document the exact observed registration state. |
+| Circuit/verifier mismatch | Pin Noir toolchain and circuit version; maintain cross-language golden vectors and negative tests. |
+| Proof verification exceeds latency target | Benchmark early, profile serialization separately, and define bounded proof sizes and concurrency. |
+| Validator disagreement | Use deterministic integer rules, canonical ordering, versioned rulesets, and reproducible event digests. |
+| Chutes or external service outage | Keep SN64 optional; reference heuristic miner must complete all protocol actions independently. |
+| Contract integration delays | Keep settlement adapters separate from core tick adjudication; test on local EVM/Move development networks first. |
+
+<Warning>
+  A roadmap item is not evidence of delivery. For the hackathon checkpoint, distinguish completed implementation, tested prototype, planned work, and measured performance in the submission and demo.
+</Warning>
