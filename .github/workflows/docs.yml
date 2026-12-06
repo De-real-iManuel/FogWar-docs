@@ -1,6 +1,7 @@
 name: Mintlify documentation checks
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
