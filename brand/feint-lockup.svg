@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 64" role="img" aria-label="Feint">
+  <title>Feint lockup light</title>
+  <path d="M10 32a14 14 0 0 1 14-14" fill="none" stroke="#064E3B" stroke-width="3.5" stroke-linecap="square"/>
+  <path d="M38 32a14 14 0 0 1-14 14" fill="none" stroke="#10B981" stroke-width="3.5" stroke-linecap="square"/>
+  <path d="M24 18a14 14 0 0 1 14 14" fill="none" stroke="#10B981" stroke-width="3.5" stroke-linecap="square"/>
+  <path d="M24 46a14 14 0 0 1-14-14" fill="none" stroke="#064E3B" stroke-width="3.5" stroke-linecap="square"/>
+  <rect x="21" y="29" width="6" height="6" fill="#064E3B"/>
+  <text x="56" y="41" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="28" font-weight="600" letter-spacing="0.04em" fill="#0A0F0D">Feint</text>
+</svg>
